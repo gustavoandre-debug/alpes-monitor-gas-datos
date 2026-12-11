@@ -1,0 +1,43 @@
+name: Actualizar datos exportaciones gas Alpes
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 10:35, 11:05 y 11:35 hora Argentina (UTC-3)
+    - cron: '35 13 * * *'
+    - cron: '5,35 14 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizacion-gas-alpes
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar navegador
+        run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+      - name: Descargar y validar los datos oficiales
+        run: python descargar.py
+      - name: Publicar datos validados
+        run: |
+          git config user.name "alpes-monitor-bot"
+          git config user.email "alpes-monitor-bot@users.noreply.github.com"
+          git add datos/monitor.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Actualizar exportaciones de gas"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          else
+            echo "Datos sin cambios"
+          fi
